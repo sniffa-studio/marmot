@@ -14,10 +14,13 @@ limits:
 
 operators: []
 
+sleep-after: "off"
+
 templates:
   minigame:
     version: 1.21.11
     memory-mb: 2048
+    sleep-after: 5m
     env:
       DIFFICULTY: easy
 

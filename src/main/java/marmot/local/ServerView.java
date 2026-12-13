@@ -1,5 +1,6 @@
 package marmot.local;
 
+import java.time.Duration;
 import java.time.Instant;
 import marmot.config.ServerDefinition;
 import marmot.domain.server.DesiredServer;
@@ -15,7 +16,8 @@ public record ServerView(
         @Nullable RunState state,
         @Nullable String message,
         @Nullable ReportedStats stats,
-        @Nullable Instant reportedAt) {
+        @Nullable Instant reportedAt,
+        Duration sleepAfter) {
 
     public enum Origin {
         CONFIG,

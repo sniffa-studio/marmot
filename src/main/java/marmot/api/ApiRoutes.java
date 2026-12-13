@@ -52,7 +52,8 @@ final class ApiRoutes {
                 new Route("post", "/v1/servers/{name}/restart", false, this::restart),
                 new Route("post", "/v1/servers/{name}/command", false, this::command),
                 new Route("get", "/v1/servers/{name}/console", false, this::console),
-                new Route("post", "/v1/wake", false, this::wake));
+                new Route("post", "/v1/wake", false, this::wake),
+                new Route("get", "/v1/discovery", false, this::discovery));
     }
 
     private void openApi(Context ctx) {
@@ -145,6 +146,14 @@ final class ApiRoutes {
         }
         boolean starting = backend.wake(body.server());
         ctx.status(starting ? HttpStatus.ACCEPTED : HttpStatus.OK).json(new Bodies.Woken(body.server(), starting));
+    }
+
+    private void discovery(Context ctx) {
+        List<Bodies.Discovered> servers = new ArrayList<>();
+        for (ServerView view : backend.servers()) {
+            servers.add(Bodies.Discovered.of(view));
+        }
+        ctx.json(new Bodies.Discovery(backend.config().node(), servers));
     }
 
     static int consoleLines(@Nullable String raw) {

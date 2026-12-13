@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Map;
 import marmot.domain.container.ImagePins;
 import org.junit.jupiter.api.Test;
@@ -176,6 +177,51 @@ class MarmotConfigTest {
                     port: 25566
                     state: paused
                 """)).isInstanceOf(ConfigException.class).hasMessageContaining("paused");
+    }
+
+    @Test
+    void sleepAfterIsReadFromServerTemplateAndTop() {
+        MarmotConfig config = MarmotConfig.parse("""
+                sleep-after: 1h30m
+                templates:
+                  game:
+                    sleep-after: 45s
+                servers:
+                  lobby:
+                    port: 25566
+                    sleep-after: "off"
+                  game-1:
+                    port: 25567
+                    template: game
+                  survival:
+                    port: 25568
+                  arena:
+                    port: 25569
+                    template: game
+                    sleep-after: 2m
+                """);
+
+        assertThat(config.sleepAfterOf(config.servers().get("lobby"))).isZero();
+        assertThat(config.sleepAfterOf(config.servers().get("game-1"))).isEqualTo(Duration.ofSeconds(45));
+        assertThat(config.sleepAfterOf(config.servers().get("survival"))).isEqualTo(Duration.ofMinutes(90));
+        assertThat(config.sleepAfterOf(config.servers().get("arena"))).isEqualTo(Duration.ofMinutes(2));
+    }
+
+    @Test
+    void aSleepAfterThatIsNotADurationIsRefused() {
+        assertThatThrownBy(() -> MarmotConfig.parse("servers:\n  lobby:\n    port: 25566\n    sleep-after: soon\n"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("sleep-after");
+        assertThatThrownBy(() -> MarmotConfig.parse("templates:\n  game:\n    sleep-after: 5d\n"))
+                .isInstanceOf(ConfigException.class);
+    }
+
+    @Test
+    void aServerCanStartAsleep() {
+        MarmotConfig config = MarmotConfig.parse("servers:\n  game:\n    port: 25566\n    state: asleep\n");
+
+        assertThat(config.servers().get("game").asleep()).isTrue();
+        assertThat(config.servers().get("game").stopped()).isTrue();
     }
 
     @Test

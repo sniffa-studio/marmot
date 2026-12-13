@@ -14,4 +14,5 @@ public record TemplateDefinition(
         @Nullable List<String> layers,
         @Nullable List<String> artifacts,
         @Nullable List<String> maps,
-        @Nullable String mapMode) {}
+        @Nullable String mapMode,
+        @Nullable String sleepAfter) {}

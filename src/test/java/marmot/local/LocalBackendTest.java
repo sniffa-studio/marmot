@@ -254,10 +254,10 @@ class LocalBackendTest {
     }
 
     private static ServerDefinition definition(@Nullable Integer port) {
-        return new ServerDefinition(null, null, null, port, null, null, null, null, null, null, null, null);
+        return new ServerDefinition(null, null, null, port, null, null, null, null, null, null, null, null, null);
     }
 
     private static ServerDefinition templated(int port, String template) {
-        return new ServerDefinition(null, null, null, port, null, null, null, null, null, null, template, null);
+        return new ServerDefinition(null, null, null, port, null, null, null, null, null, null, template, null, null);
     }
 }

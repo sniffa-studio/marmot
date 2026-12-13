@@ -129,6 +129,16 @@ public final class LocalBackend implements AgentBackendClient {
         return true;
     }
 
+    public boolean sleep(String name, String reason) throws IOException {
+        ServerView view = server(name).orElseThrow(() -> LocalProblem.notFound(name));
+        if (view.desired().desiredState() != DesiredServer.DesiredState.RUNNING) {
+            return false;
+        }
+        update(name, new ServerStore.Change(ServerDefinition.ASLEEP, null, null));
+        LOGGER.info("server {} put to sleep, {}", name, reason);
+        return true;
+    }
+
     public CompletableFuture<CommandOutcome> submit(
             String name, PendingCommand.Type type, String text, Map<String, String> args) {
         if (server(name).isEmpty()) {
@@ -244,7 +254,8 @@ public final class LocalBackend implements AgentBackendClient {
                 status == null ? null : status.state(),
                 status == null ? null : status.message(),
                 reports.stats(name),
-                status == null ? null : status.at());
+                status == null ? null : status.at(),
+                config.current().sleepAfterOf(entry.definition()));
     }
 
     private void changed(String name, String reason) {

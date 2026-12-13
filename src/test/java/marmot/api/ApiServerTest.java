@@ -192,6 +192,41 @@ class ApiServerTest {
     }
 
     @Test
+    void discoveryTellsAProxyWhereEachServerIs() throws Exception {
+        backend.reportStatus("lobby", RunState.RUNNING, null, new ReportedStats(1, 1, 1, 3, 20));
+        send("POST", "/v1/servers", "{\"name\":\"game-1\",\"port\":25600,\"state\":\"asleep\"}", TOKEN);
+
+        JsonNode discovery = json(send("GET", "/v1/discovery", null, TOKEN));
+
+        assertThat(discovery.path("node").asText()).isEqualTo("node-1");
+        JsonNode lobby = discovery.path("servers").get(0);
+        assertThat(lobby.path("name").asText()).isEqualTo("lobby");
+        assertThat(lobby.path("state").asText()).isEqualTo("running");
+        assertThat(lobby.path("ready").asBoolean()).isTrue();
+        assertThat(lobby.path("players").asInt()).isEqualTo(3);
+        assertThat(lobby.path("address").asText()).isEqualTo("lobby:25565");
+        assertThat(lobby.path("hostAddress").asText()).isEqualTo("127.0.0.1:25566");
+        JsonNode game = discovery.path("servers").get(1);
+        assertThat(game.path("state").asText()).isEqualTo("asleep");
+        assertThat(game.path("ready").asBoolean()).isFalse();
+        assertThat(send("GET", "/v1/discovery", null, null).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void anAsleepServerShowsItAndWakesUp() throws Exception {
+        send("PATCH", "/v1/servers/lobby", "{\"state\":\"asleep\"}", TOKEN);
+        assertThat(json(send("GET", "/v1/servers/lobby", null, TOKEN)).path("desiredState").asText())
+                .isEqualTo("asleep");
+
+        assertThat(send("POST", "/v1/wake", "{\"server\":\"lobby\"}", TOKEN).statusCode()).isEqualTo(202);
+
+        assertThat(json(send("GET", "/v1/servers/lobby", null, TOKEN)).path("desiredState").asText())
+                .isEqualTo("running");
+        assertThat(send("PATCH", "/v1/servers/lobby", "{\"state\":\"dozing\"}", TOKEN).statusCode())
+                .isEqualTo(400);
+    }
+
+    @Test
     void theNodeIsDescribed() throws Exception {
         JsonNode node = json(send("GET", "/v1/node", null, TOKEN));
 

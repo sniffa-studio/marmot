@@ -15,6 +15,8 @@ after a reboot, because nothing it does is a one-off order.
 - [Behind a proxy or exposed](#behind-a-proxy-or-exposed)
 - [The API](#the-api)
 - [Waking servers](#waking-servers)
+- [Sleeping when empty](#sleeping-when-empty)
+- [Discovery](#discovery)
 - [How it keeps servers running](#how-it-keeps-servers-running)
 - [Files on disk](#files-on-disk)
 - [Metrics](#metrics)
@@ -77,6 +79,7 @@ operators:                   # passed to every static server as OPS
   - name: Notch
     uuid: 069a79f4-44e9-4726-a5be-fca90e38aaf5
 
+sleep-after: "off"           # default for every server, see "Sleeping when empty"
 templates: {}                # see "Templates and rounds"
 servers: {}                  # see "Servers"
 ```
@@ -102,7 +105,8 @@ servers:
     memory-mb: 3072
     env:                     # extra environment, wins over Marmot's own defaults
       MOTD: Welcome
-    state: running           # or stopped
+    state: running           # or stopped, or asleep (stopped until a player wants to join)
+    sleep-after: 10m         # stop it after it was empty this long, see "Sleeping when empty"
     rcon: true               # default true
     rcon-port: 35566         # default port + 10000
     exposed: false           # see "Behind a proxy or exposed"
@@ -191,6 +195,7 @@ served at `/v1/openapi.json`.
 | `POST /v1/servers/{name}/command` | run `{"command": "..."}` over RCON and return the answer |
 | `GET /v1/servers/{name}/console?lines=200` | the last log lines |
 | `POST /v1/wake` | start a stopped server, see below |
+| `GET /v1/discovery` | every server with its state, players and address for a proxy, see below |
 
 Errors come back as `{"error": "..."}` with 400 (invalid), 401 (token), 404 (unknown server),
 409 (clashes with the current state, for example a taken port or deleting a server from the file)
@@ -208,6 +213,50 @@ one 404. Any 2xx answer means the server is starting or running, so a proxy plug
 player until the server answers and then send them over.
 
 Stopping a server again is a `PATCH` with `{"state": "stopped"}`.
+
+## Sleeping when empty
+
+`sleep-after` stops a server once nobody has played on it for that long. It takes `45s`, `10m`,
+`1h30m` or `off`, and can be set on a server, on a template (for every server made from it) and at
+the top of `marmot.yml` as the default for all of them, in that order of precedence. It is off
+unless set. Proxies never sleep.
+
+```yaml
+sleep-after: 30m
+templates:
+  bedwars:
+    sleep-after: 5m
+servers:
+  lobby:
+    port: 25566
+    sleep-after: "off"
+```
+
+Players are counted over RCON every 15 seconds. The clock starts at the first count of zero
+after the server came up, so a server that was just started or woken always gets the full time,
+and a count that cannot be read (RCON off or not answering) neither starts nor resets it. A
+server that falls asleep is stopped and its state becomes `asleep`. That state is kept across
+restarts of Marmot, shown as `desiredState` in the API and as `state` in the discovery, and
+`POST /v1/wake` or a `PATCH` to `running` starts it again. `state: asleep` in `marmot.yml` starts a
+server asleep.
+
+## Discovery
+
+`GET /v1/discovery` lists every server the way a proxy needs it:
+
+```json
+{"node": "node-1", "servers": [
+  {"name": "lobby", "state": "running", "ready": true, "proxy": false, "players": 3, "maxPlayers": 20,
+   "address": "lobby:25565", "hostAddress": "127.0.0.1:25566"},
+  {"name": "bedwars-1", "group": "bedwars", "state": "asleep", "ready": false, "proxy": false,
+   "players": 0, "maxPlayers": 0, "address": "bedwars-1:25565", "hostAddress": "127.0.0.1:25567"}
+]}
+```
+
+`state` is `running`, `starting`, `stopped`, `asleep` or `failed`, and `ready` is true once the
+server answers status pings. `group` is the template a server is made from; servers of one template
+can stand in for each other. `address` works from a container on Marmot's network (a proxy that
+Marmot runs itself), `hostAddress` from the machine Marmot runs on.
 
 ## How it keeps servers running
 

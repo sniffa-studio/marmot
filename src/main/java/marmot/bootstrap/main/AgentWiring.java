@@ -2,6 +2,7 @@ package marmot.bootstrap.main;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.time.Clock;
 import java.time.Duration;
 import marmot.adapter.docker.events.DockerEvents;
 import marmot.api.ApiServer;
@@ -18,6 +19,7 @@ import marmot.config.ApiSettings;
 import marmot.config.ConfigException;
 import marmot.config.MarmotConfig;
 import marmot.console.ConsoleStreamer;
+import marmot.local.SleepWatch;
 import marmot.metrics.AgentMetrics;
 import marmot.reconcile.assembly.Reconciler;
 import marmot.reconcile.assembly.ServerChangeStream;
@@ -33,6 +35,7 @@ public final class AgentWiring {
     static final Duration COMMAND_SWEEP_INTERVAL = Duration.ofSeconds(30);
     private static final Duration IMAGE_PRUNE_INTERVAL = Duration.ofHours(24);
     private static final Duration CONFIG_POLL_INTERVAL = Duration.ofSeconds(2);
+    private static final Duration SLEEP_CHECK_INTERVAL = Duration.ofSeconds(5);
 
     private AgentWiring() {}
 
@@ -78,6 +81,13 @@ public final class AgentWiring {
                 local.backend()::pollConfig,
                 error -> LOGGER.warn("checking the configuration file failed", error));
 
+        SleepWatch sleepWatch = new SleepWatch(local.backend(), Clock.systemUTC());
+        NamedPeriodicTask sleepTask = NamedPeriodicTask.start(
+                "marmot-sleep",
+                SLEEP_CHECK_INTERVAL,
+                sleepWatch::tick,
+                error -> LOGGER.warn("checking for empty servers failed", error));
+
         new CommandStream(local.backend(), commands, config.node()).start();
         new ServerChangeStream(local.backend(), reconciler, config.node()).start();
         DockerEvents dockerEvents = DockerEvents.fromCli(event -> reconciler.containerDied(event.container()));
@@ -94,6 +104,7 @@ public final class AgentWiring {
                 .closeLast("reconcile task", reconcileTask::close)
                 .closeLast("command task", commandTask::close)
                 .closeLast("config task", configTask::close)
+                .closeLast("sleep task", sleepTask::close)
                 .closeLast("console follows", consoleStreamer::stop)
                 .closeLast("docker events", dockerEvents::stop);
     }

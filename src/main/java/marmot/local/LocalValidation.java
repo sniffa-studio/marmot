@@ -40,10 +40,8 @@ final class LocalValidation {
     }
 
     static void checkChange(String name, ServerStore.Change change) {
-        if (change.state() != null
-                && !change.state().equalsIgnoreCase(ServerDefinition.RUNNING)
-                && !change.state().equalsIgnoreCase(ServerDefinition.STOPPED)) {
-            throw new LocalProblem(LocalProblem.Kind.INVALID, "state must be running or stopped");
+        if (!ServerDefinition.knownState(change.state())) {
+            throw new LocalProblem(LocalProblem.Kind.INVALID, "state must be running, stopped or asleep");
         }
         if (change.memoryMb() != null && change.memoryMb() < 0) {
             throw new LocalProblem(LocalProblem.Kind.INVALID, "memory-mb must not be negative");

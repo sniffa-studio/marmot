@@ -14,6 +14,7 @@ tags:
   - name: servers
   - name: node
   - name: wake
+  - name: discovery
 paths:
   /healthz:
     get:
@@ -296,6 +297,23 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/discovery:
+    get:
+      operationId: discovery
+      summary: Every server with the address a proxy should use for it
+      description: >
+        Meant for proxies that register Marmot's servers on their own. address works from a container in Marmot's
+        network, hostAddress from the host Marmot runs on.
+      tags: [discovery]
+      responses:
+        "200":
+          description: The servers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Discovery"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
   securitySchemes:
     bearer:
@@ -349,7 +367,9 @@ components:
           type: string
     State:
       type: string
-      enum: [running, stopped]
+      enum: [running, stopped, asleep]
+      description: >
+        asleep is stopped because nobody played for sleep-after; a wake or a change to running starts it again
     CreateServer:
       type: object
       required: [name, port]
@@ -398,6 +418,10 @@ components:
           type: array
           items:
             type: string
+        sleepAfter:
+          type: string
+          description: Stop the server after it was empty this long, like 45s, 10m or 1h30m, or off
+          examples: [10m, "off"]
     UpdateServer:
       type: object
       additionalProperties: false
@@ -422,7 +446,8 @@ components:
     Server:
       type: object
       required:
-        [name, origin, image, type, version, port, rconPort, memoryMb, env, desiredState, status, proxy, exposed]
+        [name, origin, image, type, version, port, rconPort, memoryMb, env, desiredState, status, proxy, exposed,
+         sleepAfterSeconds]
       properties:
         name:
           type: string
@@ -464,6 +489,9 @@ components:
           type: integer
         players:
           $ref: "#/components/schemas/Players"
+        sleepAfterSeconds:
+          type: integer
+          description: 0 when the server never goes to sleep
         reportedAt:
           type: string
           format: date-time
@@ -547,3 +575,40 @@ components:
             type: string
         capacity:
           $ref: "#/components/schemas/Capacity"
+    Discovered:
+      type: object
+      required: [name, state, ready, proxy, players, maxPlayers, address, hostAddress]
+      properties:
+        name:
+          type: string
+        group:
+          type: string
+          description: The template the server is made from, servers of one template stand in for each other
+        state:
+          type: string
+          enum: [running, starting, stopped, asleep, failed]
+        ready:
+          type: boolean
+          description: The server answers status pings and takes players
+        proxy:
+          type: boolean
+        players:
+          type: integer
+        maxPlayers:
+          type: integer
+        address:
+          type: string
+          examples: ["lobby:25565"]
+        hostAddress:
+          type: string
+          examples: ["127.0.0.1:25566"]
+    Discovery:
+      type: object
+      required: [node, servers]
+      properties:
+        node:
+          type: string
+        servers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Discovered"

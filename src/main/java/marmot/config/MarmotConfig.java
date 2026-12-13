@@ -8,6 +8,7 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +32,7 @@ public record MarmotConfig(
         List<ServerOperator> operators,
         Map<String, ServerDefinition> servers,
         Map<String, TemplateDefinition> templates,
+        Duration sleepAfter,
         @Nullable Path source) {
 
     public static final Path DEFAULT_FILE = Path.of("/etc/marmot/marmot.yml");
@@ -70,7 +72,8 @@ public record MarmotConfig(
             @Nullable JsonNode imagePins,
             @Nullable List<ServerOperator> operators,
             @Nullable Map<String, ServerDefinition> servers,
-            @Nullable Map<String, TemplateDefinition> templates) {}
+            @Nullable Map<String, TemplateDefinition> templates,
+            @Nullable String sleepAfter) {}
 
     public static MarmotConfig load() {
         return load(System::getenv);
@@ -110,7 +113,7 @@ public record MarmotConfig(
     }
 
     private static File empty() {
-        return new File(null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new File(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static MarmotConfig from(File file, @Nullable Path source, UnaryOperator<@Nullable String> env) {
@@ -138,6 +141,7 @@ public record MarmotConfig(
                 file.operators() == null ? List.of() : file.operators(),
                 file.servers() == null ? Map.of() : file.servers(),
                 file.templates() == null ? Map.of() : file.templates(),
+                SleepAfter.parse(file.sleepAfter()),
                 source);
         ConfigValidation.check(config);
         return config;
@@ -177,6 +181,11 @@ public record MarmotConfig(
             return override.strip();
         }
         return fromFile == null || fromFile.isBlank() ? null : fromFile.strip();
+    }
+
+    public Duration sleepAfterOf(ServerDefinition server) {
+        return SleepAfter.effective(
+                server, server.template() == null ? null : templates.get(server.template()), sleepAfter);
     }
 
     public Path serversDir() {

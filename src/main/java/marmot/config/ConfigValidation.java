@@ -20,7 +20,10 @@ public final class ConfigValidation {
         if (config.syncIntervalSeconds() < 1) {
             throw new ConfigException("sync-interval-seconds must be at least 1");
         }
-        config.templates().keySet().forEach(name -> requireName("template", name));
+        config.templates().forEach((name, template) -> {
+            requireName("template", name);
+            SleepAfter.parse(template.sleepAfter());
+        });
         Map<Integer, String> ports = new HashMap<>();
         config.servers().forEach((name, server) -> {
             requireName("server", name);
@@ -35,11 +38,11 @@ public final class ConfigValidation {
         if (port == null || port < 1 || port > 65535) {
             throw new ConfigException("server " + name + " needs a port between 1 and 65535");
         }
-        if (server.state() != null
-                && !server.state().equalsIgnoreCase(ServerDefinition.RUNNING)
-                && !server.state().equalsIgnoreCase(ServerDefinition.STOPPED)) {
-            throw new ConfigException("server " + name + " has state " + server.state() + ", use running or stopped");
+        if (!ServerDefinition.knownState(server.state())) {
+            throw new ConfigException(
+                    "server " + name + " has state " + server.state() + ", use running, stopped or asleep");
         }
+        SleepAfter.parse(server.sleepAfter());
         if (server.template() != null && !config.templates().containsKey(server.template())) {
             throw new ConfigException("server " + name + " uses template " + server.template()
                     + ", which is not listed under templates");

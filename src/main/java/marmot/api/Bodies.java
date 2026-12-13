@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Map;
 import marmot.config.ServerDefinition;
 import marmot.domain.server.DesiredServer;
+import marmot.domain.server.Reach;
 import marmot.domain.status.ReportedStats;
+import marmot.domain.status.RunState;
 import marmot.host.HostCapacity;
 import marmot.local.ServerStore;
 import marmot.local.ServerView;
@@ -29,10 +31,11 @@ final class Bodies {
             @Nullable Integer rconPort,
             @Nullable Boolean exposed,
             @Nullable String template,
-            @Nullable List<String> layers) {
+            @Nullable List<String> layers,
+            @Nullable String sleepAfter) {
         ServerDefinition definition() {
-            return new ServerDefinition(
-                    image, type, version, port, memoryMb, env, state, rcon, rconPort, exposed, template, layers);
+            return new ServerDefinition(image, type, version, port, memoryMb, env, state, rcon, rconPort, exposed,
+                    template, layers, sleepAfter);
         }
     }
 
@@ -73,6 +76,7 @@ final class Bodies {
             @Nullable Double cpuPercent,
             @Nullable Long memoryUsedMb,
             @Nullable Players players,
+            long sleepAfterSeconds,
             @Nullable Instant reportedAt) {
 
         static Server of(ServerView view) {
@@ -88,7 +92,9 @@ final class Bodies {
                     desired.rconPort(),
                     desired.memoryMb(),
                     desired.extraEnv(),
-                    desired.desiredState().name().toLowerCase(java.util.Locale.ROOT),
+                    view.definition().asleep()
+                            ? ServerDefinition.ASLEEP
+                            : desired.desiredState().name().toLowerCase(java.util.Locale.ROOT),
                     view.state() == null ? "unknown" : view.state().name().toLowerCase(java.util.Locale.ROOT),
                     view.message(),
                     desired.template().isBlank() ? null : desired.template(),
@@ -97,11 +103,61 @@ final class Bodies {
                     stats == null ? null : stats.cpuPercent(),
                     stats == null ? null : stats.memoryUsedMb(),
                     stats == null ? null : new Players(stats.playersOnline(), stats.playersMax()),
+                    view.sleepAfter().toSeconds(),
                     view.reportedAt());
         }
     }
 
     record ServerList(List<Server> servers) {}
+
+    record Discovered(
+            String name,
+            @Nullable String group,
+            String state,
+            boolean ready,
+            boolean proxy,
+            int players,
+            int maxPlayers,
+            String address,
+            String hostAddress) {
+
+        static Discovered of(ServerView view) {
+            DesiredServer desired = view.desired();
+            ReportedStats stats = view.stats();
+            int containerPort = desired.proxy() ? Reach.PROXY_PORT : Reach.GAME_PORT;
+            return new Discovered(
+                    view.name(),
+                    desired.template().isBlank() ? null : desired.template(),
+                    discoveryState(view),
+                    discoveryState(view).equals(RUNNING),
+                    desired.proxy(),
+                    stats == null ? 0 : stats.playersOnline(),
+                    stats == null ? 0 : stats.playersMax(),
+                    desired.containerName() + ":" + containerPort,
+                    "127.0.0.1:" + desired.port());
+        }
+    }
+
+    static final String RUNNING = "running";
+
+    static String discoveryState(ServerView view) {
+        if (view.definition().asleep()) {
+            return ServerDefinition.ASLEEP;
+        }
+        if (view.desired().desiredState() == DesiredServer.DesiredState.STOPPED) {
+            return ServerDefinition.STOPPED;
+        }
+        RunState state = view.state();
+        if (state == RunState.RUNNING) {
+            return RUNNING;
+        }
+        if (state == RunState.FAILED) {
+            return "failed";
+        }
+        return "starting";
+    }
+
+    record Discovery(String node, List<Discovered> servers) {}
 
     record Node(
             String node,
