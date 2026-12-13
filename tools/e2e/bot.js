@@ -2,7 +2,8 @@ const mineflayer = require('mineflayer')
 
 const host = process.env.HOST
 const port = Number(process.env.PORT || 25577)
-const target = process.env.TARGET || 'game'
+const target = process.env.TARGET === undefined ? 'game' : process.env.TARGET
+const staySeconds = Number(process.env.STAY_SECONDS || 5)
 const startedAt = Date.now()
 
 function say (event, detail) {
@@ -16,7 +17,8 @@ const bot = mineflayer.createBot({
   port,
   username: process.env.NAME || 'MarmotBot',
   auth: 'offline',
-  version: process.env.VERSION
+  version: process.env.VERSION,
+  fakeHost: process.env.FAKE_HOST || undefined
 })
 
 let logins = 0
@@ -30,13 +32,13 @@ bot.on('login', () => {
     setTimeout(() => {
       say('quit')
       bot.quit()
-    }, 5000)
+    }, staySeconds * 1000)
   }
 })
 
 bot.on('spawn', () => {
   say('spawn')
-  if (!asked) {
+  if (!asked && target !== '') {
     asked = true
     setTimeout(() => {
       say('command', '/server ' + target)

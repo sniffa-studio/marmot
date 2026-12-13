@@ -13,9 +13,12 @@ SLEEP_AFTER_SECONDS=${SLEEP_AFTER_SECONDS:-45}
 PROXY_PORT=${PROXY_PORT:-25695}
 LOBBY_PORT=${LOBBY_PORT:-25696}
 GAME_PORT=${GAME_PORT:-25697}
+GAME2_PORT=${GAME2_PORT:-25698}
+SOLO_PORT=${SOLO_PORT:-25699}
 API_PORT=${API_PORT:-18744}
-SERVERS=(marmot-e2e-proxy marmot-e2e-lobby marmot-e2e-game-1)
-CONTAINERS=(marmot-e2e-bot marmot-e2e-marmot "${SERVERS[@]}")
+SERVERS=(marmot-e2e-proxy marmot-e2e-lobby marmot-e2e-game-1 marmot-e2e-game-2 marmot-e2e-solo)
+BOTS=(marmot-e2e-bot-a marmot-e2e-bot-b marmot-e2e-bot-c)
+CONTAINERS=("${BOTS[@]}" marmot-e2e-marmot "${SERVERS[@]}")
 
 RESULTS=$WORK/results
 SUMMARY=$RESULTS/summary.txt
@@ -40,6 +43,22 @@ for server in json.load(sys.stdin)["servers"]:
 ' "$1" "$2"
 }
 
+players() {
+  api /v1/discovery | python3 -c '
+import json, sys
+for server in json.load(sys.stdin)["servers"]:
+    if server["name"] == sys.argv[1]:
+        print(server["players"])
+' "$1"
+}
+
+console() {
+  curl -fsS -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    -d "$(python3 -c 'import json, sys; print(json.dumps({"command": sys.argv[1]}))' "$1")" \
+    "http://127.0.0.1:$API_PORT/v1/servers/marmot-e2e-proxy/command" \
+    | python3 -c 'import json, sys; answer = json.load(sys.stdin); print(answer.get("output", "")); sys.exit(0 if answer.get("success") else 1)'
+}
+
 desired() {
   api "/v1/servers/$1" | python3 -c 'import json, sys; print(json.load(sys.stdin)["desiredState"])'
 }
@@ -59,6 +78,9 @@ wait_for() {
 
 is_state() { [[ "$(field "$1" state)" == "$2" ]]; }
 is_desired() { [[ "$(desired "$1")" == "$2" ]]; }
+has_players() { [[ "$(players "$1")" == "$2" ]]; }
+bot_done() { ! docker ps -q --filter "name=^$1$" | grep -q .; }
+bot_ok() { [[ "$(docker inspect -f '{{.State.ExitCode}}' "$1")" == 0 ]]; }
 log_has() {
   local output
   output=$(docker logs "$1" 2>&1)
@@ -81,7 +103,7 @@ cleanup() {
     return
   fi
   log "cleaning up"
-  for name in marmot-e2e-bot marmot-e2e-marmot "${SERVERS[@]}"; do
+  for name in "${BOTS[@]}" marmot-e2e-marmot "${SERVERS[@]}"; do
     docker rm -f -v "$name" >/dev/null 2>&1 || true
   done
   docker network rm "$NET" >/dev/null 2>&1 || true
@@ -101,7 +123,9 @@ preflight() {
     echo "network $NET exists, remove it first" >&2
     exit 2
   fi
-  for port in "$PROXY_PORT" "$LOBBY_PORT" "$GAME_PORT" "$API_PORT" $((LOBBY_PORT + 10000)) $((GAME_PORT + 10000)); do
+  for port in "$PROXY_PORT" "$LOBBY_PORT" "$GAME_PORT" "$GAME2_PORT" "$SOLO_PORT" "$API_PORT" \
+    $((PROXY_PORT + 10000)) $((LOBBY_PORT + 10000)) $((GAME_PORT + 10000)) $((GAME2_PORT + 10000)) \
+    $((SOLO_PORT + 10000)); do
     if [[ -n "$(ss -ltnH "sport = :$port")" ]]; then
       echo "port $port is taken, set the *_PORT variables" >&2
       exit 2
@@ -121,7 +145,7 @@ build() {
 
 prepare() {
   rm -rf "$WORK/data" "$RESULTS"
-  mkdir -p "$RESULTS" "$WORK/data/templates/game"
+  mkdir -p "$RESULTS" "$WORK/data/templates/game" "$WORK/npm"
   local proxy=$WORK/data/servers/marmot-e2e-proxy
   mkdir -p "$proxy/plugins/marmot-velocity"
   TOKEN=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
@@ -151,9 +175,11 @@ forwarding-secret-file = "forwarding.secret"
 
 [servers]
 marmot-e2e-lobby = "marmot-e2e-lobby:25565"
+marmot-e2e-solo = "marmot-e2e-solo:25565"
 try = ["marmot-e2e-lobby"]
 
 [forced-hosts]
+"solo.e2e" = ["marmot-e2e-solo"]
 TOML
   cat >"$WORK/marmot.yml" <<YAML
 node: e2e
@@ -183,6 +209,16 @@ servers:
     template: game
     port: $GAME_PORT
     state: asleep
+  marmot-e2e-game-2:
+    template: game
+    port: $GAME2_PORT
+    state: asleep
+  marmot-e2e-solo:
+    version: "$PAPER"
+    port: $SOLO_PORT
+    memory-mb: 1536
+    sleep-after: ${SLEEP_AFTER_SECONDS}s
+    state: asleep
 YAML
   chown -R 1000:1000 "$WORK/data"
 }
@@ -204,10 +240,12 @@ start_marmot() {
 }
 
 run_bot() {
-  docker run -d --name marmot-e2e-bot --network "$NET" \
-    -e HOST=marmot-e2e-proxy -e PORT=25577 -e VERSION="$PAPER" -e TARGET=game -e NAME=MarmotBot \
-    -v "$ROOT/tools/e2e/bot.js:/bot/bot.js:ro" -w /bot \
-    "$NODE_IMAGE" sh -c "npm install --silent --no-audit --no-fund mineflayer@$MINEFLAYER >/dev/null 2>&1 && node bot.js" \
+  local container=$1 name=$2 target=$3 stay=$4 host=${5:-}
+  docker run -d --name "$container" --network "$NET" \
+    -e HOST=marmot-e2e-proxy -e PORT=25577 -e VERSION="$PAPER" -e TARGET="$target" -e NAME="$name" \
+    -e STAY_SECONDS="$stay" -e FAKE_HOST="$host" -e TIMEOUT_SECONDS=900 \
+    -v "$ROOT/tools/e2e/bot.js:/bot/bot.js:ro" -v "$WORK/npm:/bot/node_modules" -w /bot \
+    "$NODE_IMAGE" sh -c "[ -d node_modules/mineflayer ] || npm install --silent --no-audit --no-fund mineflayer@$MINEFLAYER >/dev/null 2>&1; node bot.js" \
     >/dev/null
 }
 
@@ -235,34 +273,77 @@ main() {
     fail "velocity.toml mentions game"
   fi
 
-  log "bot joins and asks for /server game"
-  run_bot
-  local joined_at=$SECONDS
-  wait_for "the bot reached the lobby" 180 proxy_log_has "MarmotBot -> marmot-e2e-lobby has connected" \
-    && ok "the bot landed on the lobby"
-  wait_for "game-1 is woken" 60 is_desired marmot-e2e-game-1 running && ok "game-1 was woken by the plugin"
-  local asked_at=$SECONDS
-  wait_for "the bot is on game-1" 300 proxy_log_has "MarmotBot -> marmot-e2e-game-1 has connected" \
-    && ok "the bot was held and moved to game-1 after $((SECONDS - asked_at))s"
-  if log_has marmot-e2e-bot '"event":"actionbar","detail":"marmot-e2e-game-1 is starting'; then
-    ok "the bot saw the countdown in its action bar"
+  local listing
+  if listing=$(console marmot) && grep -q marmot-e2e-game-2 <<<"$listing"; then
+    ok "/marmot on the proxy console lists the servers"
   else
-    fail "no action bar countdown reached the bot"
-  fi
-  wait_for "the bot finished" 60 sh -c "! docker ps -q --filter name=^marmot-e2e-bot$ | grep -q ."
-  if [[ "$(docker inspect -f '{{.State.ExitCode}}' marmot-e2e-bot)" == 0 ]]; then
-    ok "the bot switched servers and left cleanly"
-  else
-    fail "the bot did not finish cleanly"
+    fail "/marmot on the proxy console: ${listing:-no answer}"
   fi
 
-  log "waiting for game-1 to fall asleep (${SLEEP_AFTER_SECONDS}s empty)"
+  log "bot A joins and asks for /server game"
+  run_bot marmot-e2e-bot-a MarmotBotA game 240
+  local joined_at=$SECONDS
+  wait_for "bot A reached the lobby" 300 proxy_log_has "MarmotBotA -> marmot-e2e-lobby has connected" \
+    && ok "bot A landed on the lobby"
+  wait_for "game-1 is woken" 60 is_desired marmot-e2e-game-1 running && ok "game-1 was woken by the plugin"
+  if is_desired marmot-e2e-game-2 asleep; then
+    ok "only one member of the group was woken"
+  else
+    fail "game-2 was woken although game-1 was enough"
+  fi
+  local asked_at=$SECONDS
+  wait_for "bot A is on game-1" 300 proxy_log_has "MarmotBotA -> marmot-e2e-game-1 has connected" \
+    && ok "bot A was held and moved to game-1 after $((SECONDS - asked_at))s"
+  if log_has marmot-e2e-bot-a '"event":"actionbar","detail":"marmot-e2e-game-1 is starting'; then
+    ok "bot A saw the countdown in its action bar"
+  else
+    fail "no action bar countdown reached bot A"
+  fi
+
+  log "waking game-2 from the proxy console"
+  console "marmot wake marmot-e2e-game-2" >/dev/null || true
+  wait_for "game-2 is woken by /marmot wake" 30 is_desired marmot-e2e-game-2 running \
+    && ok "/marmot wake on the proxy console woke game-2"
+  wait_for "game-2 is running" 300 is_state marmot-e2e-game-2 running && ok "game-2 is running"
+  wait_for "game-1 counts bot A" 60 has_players marmot-e2e-game-1 1 && ok "game-1 reports 1 player"
+
+  log "bot B joins and asks for /server game"
+  run_bot marmot-e2e-bot-b MarmotBotB game 10
+  wait_for "bot B is on game-2" 300 proxy_log_has "MarmotBotB -> marmot-e2e-game-2 has connected" \
+    && ok "bot B went to game-2, the emptier member of the group"
+  if proxy_log_has "MarmotBotB -> marmot-e2e-game-1 has connected"; then
+    fail "bot B went to game-1, which already had a player"
+  fi
+
+  log "bot C logs in straight to the sleeping solo server"
+  run_bot marmot-e2e-bot-c MarmotBotC "" 10 solo.e2e
+  local login_at=$SECONDS
+  wait_for "solo is woken by the login" 120 is_desired marmot-e2e-solo running \
+    && ok "a fresh login to the sleeping solo server woke it"
+  wait_for "bot C waits on the lobby" 120 proxy_log_has "MarmotBotC -> marmot-e2e-lobby has connected" \
+    && ok "bot C was held on the hold-on server"
+  wait_for "bot C is on solo" 300 proxy_log_has "MarmotBotC -> marmot-e2e-solo has connected" \
+    && ok "bot C was moved to solo after $((SECONDS - login_at))s"
+
+  for bot in "${BOTS[@]}"; do
+    wait_for "$bot finished" 300 bot_done "$bot"
+    if bot_ok "$bot"; then
+      ok "$bot switched servers and left cleanly"
+    else
+      fail "$bot did not finish cleanly"
+    fi
+  done
+
+  log "waiting for the servers to fall asleep (${SLEEP_AFTER_SECONDS}s empty)"
   local left_at=$SECONDS
-  wait_for "game-1 falls asleep" $((SLEEP_AFTER_SECONDS + 90)) is_desired marmot-e2e-game-1 asleep \
-    && ok "game-1 fell asleep $((SECONDS - left_at))s after the bot left"
-  wait_for "game-1 container is gone" 60 container_gone marmot-e2e-game-1 && ok "game-1 container was removed"
-  wait_for "discovery shows asleep" 10 is_state marmot-e2e-game-1 asleep && ok "discovery shows game-1 asleep"
-  log "total $((SECONDS - joined_at))s since the bot joined"
+  for server in marmot-e2e-game-1 marmot-e2e-game-2 marmot-e2e-solo; do
+    wait_for "$server falls asleep" $((SLEEP_AFTER_SECONDS + 120)) is_desired "$server" asleep \
+      && ok "$server fell asleep $((SECONDS - left_at))s after the bots left"
+    wait_for "$server container is gone" 60 container_gone "$server" && ok "$server container was removed"
+  done
+  wait_for "discovery shows game-1 asleep" 10 is_state marmot-e2e-game-1 asleep \
+    && ok "discovery shows game-1 asleep"
+  log "total $((SECONDS - joined_at))s since bot A joined"
 
   if ((FAILED)); then
     printf '\033[31m[e2e] FAIL\033[0m, see %s\n' "$RESULTS"
