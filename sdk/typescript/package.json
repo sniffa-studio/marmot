@@ -1,0 +1,39 @@
+{
+  "name": "marmot-sdk",
+  "version": "0.1.0",
+  "description": "Client for the Marmot API: run Minecraft servers in Docker from a YAML file or a REST API.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sniffa-studio/marmot.git",
+    "directory": "sdk/typescript"
+  },
+  "keywords": [
+    "minecraft",
+    "docker",
+    "server",
+    "marmot"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/marmot.test.js"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

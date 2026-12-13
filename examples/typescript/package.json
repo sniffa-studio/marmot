@@ -1,0 +1,11 @@
+{
+  "name": "marmot-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node example.ts"
+  },
+  "dependencies": {
+    "marmot-sdk": "file:../../sdk/typescript"
+  }
+}

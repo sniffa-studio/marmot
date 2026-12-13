@@ -38,6 +38,8 @@ dependencies {
     implementation("io.javalin:javalin:7.3.0")
 
     testFixturesImplementation("org.jspecify:jspecify:1.0.1")
+    testFixturesImplementation(platform("com.fasterxml.jackson:jackson-bom:2.23.0"))
+    testFixturesImplementation("com.fasterxml.jackson.core:jackson-annotations")
 
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -84,5 +86,22 @@ tasks.test {
 tasks.processResources {
     from("api") {
         into("api")
+    }
+}
+
+val installTestServer by tasks.registering(Sync::class) {
+    description = "Puts a runnable Marmot API with simulated containers into build/test-server for the SDK tests"
+    from(configurations.named("testFixturesRuntimeClasspath"))
+    from(tasks.named("testFixturesJar"))
+    into(layout.buildDirectory.dir("test-server/lib"))
+    val java = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) }
+        .map { it.executablePath.asFile.absolutePath }
+    val script = layout.buildDirectory.file("test-server/run").map { it.asFile }
+    inputs.property("java", java)
+    doLast {
+        script.get().writeText(
+            "#!/bin/sh\nexec \"${java.get()}\" -cp \"\$(dirname \"\$0\")/lib/*\" marmot.testing.ApiTestServer \"\$@\"\n"
+        )
+        script.get().setExecutable(true)
     }
 }

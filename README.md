@@ -89,12 +89,37 @@ hold-on: lobby
 Servers you add to `marmot.yml` or through the API show up on the proxy within seconds, without
 touching `velocity.toml`. The plugin works on any Velocity 3.4 or newer.
 
+## SDKs
+
+Clients for Java, TypeScript and Go, generated from the OpenAPI document with a small hand-written
+layer on top. None of them pulls in a dependency.
+
+```java
+Marmot marmot = Marmot.connect("http://127.0.0.1:8742", token);
+marmot.servers().create(CreateServer.builder().name("bedwars-1").port(25600).template("bedwars").build());
+marmot.server("bedwars-1").awaitRunning(Duration.ofMinutes(3));
+marmot.server("bedwars-1").command("list");
+```
+
+```ts
+const marmot = Marmot.connect("http://127.0.0.1:8742", token);
+await marmot.server("bedwars-1").wake();
+```
+
+```go
+client := marmot.New("http://127.0.0.1:8742", token)
+result, err := client.Server("bedwars-1").Command(ctx, "list")
+```
+
+More in [docs/sdk.md](docs/sdk.md), runnable scripts in [examples/](examples).
+
 Everything else, the configuration reference and the API, is in [docs/README.md](docs/README.md).
 
 ## Building
 
 Java 25. `./gradlew build` runs the tests, `./gradlew installDist` puts a runnable copy in
-`build/install/marmot`, `./gradlew :velocity:jar` builds the plugin.
+`build/install/marmot`, `./gradlew :velocity:jar` builds the plugin. The SDKs are built and tested
+as described in [docs/sdk.md](docs/sdk.md#working-on-the-sdks).
 
 `tools/e2e/run.sh` runs the whole thing for real: Marmot in Docker with a Velocity proxy, a lobby
 and a sleeping game server, and a bot that joins, asks for the game server, gets held until it is

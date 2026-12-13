@@ -491,10 +491,12 @@ components:
           type: number
         memoryUsedMb:
           type: integer
+          format: int64
         players:
           $ref: "#/components/schemas/Players"
         sleepAfterSeconds:
           type: integer
+          format: int64
           description: 0 when the server never goes to sleep
         reportedAt:
           type: string
@@ -555,12 +557,16 @@ components:
       properties:
         freeDiskMb:
           type: integer
+          format: int64
         totalDiskMb:
           type: integer
+          format: int64
         availableMemoryMb:
           type: integer
+          format: int64
         totalMemoryMb:
           type: integer
+          format: int64
         cpuPercent:
           type: number
     Node:

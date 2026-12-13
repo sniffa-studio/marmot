@@ -13,7 +13,7 @@ after a reboot, because nothing it does is a one-off order.
 - [Servers](#servers)
 - [Templates and rounds](#templates-and-rounds)
 - [Behind a proxy or exposed](#behind-a-proxy-or-exposed)
-- [The API](#the-api)
+- [The API](#the-api) and the [SDKs](sdk.md)
 - [Waking servers](#waking-servers)
 - [Sleeping when empty](#sleeping-when-empty)
 - [Discovery](#discovery)
@@ -191,7 +191,7 @@ served at `/v1/openapi.json`.
 | `GET /v1/servers` | every server with its desired state, status, players, CPU and memory |
 | `POST /v1/servers` | create a server, same fields as in `marmot.yml` in camelCase plus `name` |
 | `GET /v1/servers/{name}` | one server |
-| `PATCH /v1/servers/{name}` | change `state`, `memoryMb` or `env` |
+| `PATCH /v1/servers/{name}` | change `state`, `memoryMb`, `env` or `sleepAfter` |
 | `DELETE /v1/servers/{name}` | delete a server created through the API; its files stay |
 | `POST /v1/servers/{name}/restart` | stop the server, Marmot starts it again |
 | `POST /v1/servers/{name}/command` | run `{"command": "..."}` over RCON and return the answer |
@@ -206,6 +206,8 @@ or 504 (the server did not answer in time).
 Servers created through the API are stored in `<data-dir>/state/servers.json`. A `PATCH` of a
 server from `marmot.yml` is stored there as well and kept until the server leaves the file; the
 file itself is never rewritten. A server can only be deleted where it was defined.
+
+Clients for Java, TypeScript and Go are in [`sdk/`](../sdk), see [sdk.md](sdk.md).
 
 ## Waking servers
 
