@@ -1,0 +1,15 @@
+[Unit]
+Description=Marmot, Minecraft servers in Docker
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Environment=MARMOT_CONFIG=/etc/marmot/marmot.yml
+ExecStart=/opt/marmot/bin/marmot
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

@@ -35,6 +35,11 @@ name on its Docker network. On the host it reaches them on the loopback ports it
 `reach` in `marmot.yml` (or `MARMOT_REACH`) overrides the guess: `auto` (the default), `host` or
 `network`.
 
+[`deploy/compose.yml`](../deploy/compose.yml) runs it with Docker Compose
+(`DOCKER_GID=$(getent group docker | cut -d: -f3) docker compose -f deploy/compose.yml up -d`),
+[`deploy/marmot.service`](../deploy/marmot.service) runs `build/install/marmot` copied to
+`/opt/marmot` as a systemd service on the host.
+
 `marmot health` asks the running Marmot on this machine for `/healthz` and exits 0 when it
 answers. The image uses it as its health check.
 

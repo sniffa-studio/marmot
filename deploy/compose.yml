@@ -1,0 +1,17 @@
+services:
+  marmot:
+    build: ..
+    image: marmot:local
+    restart: unless-stopped
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID to the id of the docker group, getent group docker | cut -d: -f3}"
+    environment:
+      MARMOT_API_TOKEN_FILE: /etc/marmot/token
+    ports:
+      - "127.0.0.1:8742:8742"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/marmot:/var/lib/marmot
+      - /etc/marmot:/etc/marmot:ro
+    security_opt:
+      - no-new-privileges:true
