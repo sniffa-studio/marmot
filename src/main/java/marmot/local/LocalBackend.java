@@ -54,15 +54,32 @@ public final class LocalBackend implements AgentBackendClient {
     }
 
     public void pollConfig() {
-        if (!config.reloadIfChanged()) {
-            return;
-        }
-        try {
-            store.forgetOverridesExcept(config.current().servers().keySet());
-        } catch (IOException e) {
-            LOGGER.warn("could not drop overrides of servers no longer in the configuration", e);
+        Map<String, Boolean> wantedBefore;
+        synchronized (this) {
+            wantedBefore = wanted();
+            if (!config.reloadIfChanged()) {
+                return;
+            }
+            try {
+                store.forgetOverridesExcept(config.current().servers().keySet());
+            } catch (IOException e) {
+                LOGGER.warn("could not drop overrides of servers no longer in the configuration", e);
+            }
+            wanted().forEach((name, running) -> {
+                Boolean before = wantedBefore.get(name);
+                if (before != null && !before.equals(running)) {
+                    reports.changed(name);
+                }
+            });
         }
         changed("*", "configuration file changed");
+    }
+
+    private Map<String, Boolean> wanted() {
+        Map<String, Boolean> wanted = new LinkedHashMap<>();
+        definitions().forEach((name, entry) -> wanted.put(
+                name, entry.desired().desiredState() == DesiredServer.DesiredState.RUNNING));
+        return wanted;
     }
 
     public synchronized List<ServerView> servers() {
@@ -95,7 +112,14 @@ public final class LocalBackend implements AgentBackendClient {
                 throw LocalProblem.notFound(name);
             }
             LocalValidation.checkChange(name, change);
+            DesiredServer.DesiredState before = entry.desired().desiredState();
+            boolean wasAsleep = entry.definition().asleep();
             store.override(name, change);
+            Entry after = definitions().get(name);
+            if (after != null
+                    && (after.desired().desiredState() != before || after.definition().asleep() != wasAsleep)) {
+                reports.changed(name);
+            }
         }
         changed(name, "updated");
         return server(name).orElseThrow();
@@ -255,7 +279,8 @@ public final class LocalBackend implements AgentBackendClient {
                 status == null ? null : status.message(),
                 reports.stats(name),
                 status == null ? null : status.at(),
-                config.current().sleepAfterOf(entry.definition()));
+                config.current().sleepAfterOf(entry.definition()),
+                reports.changedSinceLastReport(name));
     }
 
     private void changed(String name, String reason) {

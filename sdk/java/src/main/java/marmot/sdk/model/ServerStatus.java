@@ -2,10 +2,11 @@
 package marmot.sdk.model;
 
 public enum ServerStatus {
+    STARTING("starting"),
     RUNNING("running"),
+    STOPPING("stopping"),
     STOPPED("stopped"),
     FAILED("failed"),
-    UNKNOWN("unknown"),
     UNRECOGNIZED("");
 
     private final String value;

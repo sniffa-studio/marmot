@@ -104,7 +104,7 @@ class ApiServerTest {
         assertThat(list.path("servers")).hasSize(1);
         assertThat(list.path("servers").get(0).path("name").asText()).isEqualTo("lobby");
         assertThat(list.path("servers").get(0).path("origin").asText()).isEqualTo("config");
-        assertThat(list.path("servers").get(0).path("status").asText()).isEqualTo("unknown");
+        assertThat(list.path("servers").get(0).path("status").asText()).isEqualTo("starting");
 
         HttpResponse<String> created = send(
                 "POST",

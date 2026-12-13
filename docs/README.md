@@ -199,6 +199,11 @@ served at `/v1/openapi.json`.
 | `POST /v1/wake` | start a stopped server, see below |
 | `GET /v1/discovery` | every server with its state, players and address for a proxy, see below |
 
+`status` is what Marmot has seen since the last change of the desired state: `starting` until a
+server that should run answers, then `running`; `stopping` until a server that should not run is
+gone, then `stopped`; `failed` when it gave up. Right after a start, wake or sleep the status
+never repeats what was seen before that change, so waiting for `running` is safe.
+
 Errors come back as `{"error": "..."}` with 400 (invalid), 401 (token), 404 (unknown server),
 409 (clashes with the current state, for example a taken port or deleting a server from the file)
 or 504 (the server did not answer in time).

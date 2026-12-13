@@ -124,6 +124,33 @@ func TestCreatesChangesAndDeletesAServer(t *testing.T) {
 	}
 }
 
+func TestAServerWokenRightAfterSleepingIsStartingUntilItRuns(t *testing.T) {
+	ctx := context10s(t)
+	if _, err := client().Servers().Create(ctx, CreateServer{Name: "go-nap", Port: 25623}); err != nil {
+		t.Fatal(err)
+	}
+	nap := client().Server("go-nap")
+	if _, err := nap.AwaitRunning(ctx, 100*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	if slept, err := nap.Sleep(ctx); err != nil || slept.Status != ServerStatusStopping {
+		t.Fatalf("sleep: %v %+v", err, slept)
+	}
+	if started, err := nap.Start(ctx); err != nil || started.Status != ServerStatusStarting {
+		t.Fatalf("start: %v %+v", err, started)
+	}
+	if now, err := nap.Get(ctx); err != nil || now.Status == ServerStatusRunning {
+		t.Fatalf("right after start: %v %+v", err, now)
+	}
+	running, err := nap.AwaitRunning(ctx, 100*time.Millisecond)
+	if err != nil || running.Status != ServerStatusRunning {
+		t.Fatalf("await: %v %+v", err, running)
+	}
+	if err := nap.Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRunsCommandsAndReadsTheConsole(t *testing.T) {
 	ctx := context10s(t)
 	if _, err := client().Servers().Create(ctx, CreateServer{Name: "go-cmd", Port: 25622}); err != nil {

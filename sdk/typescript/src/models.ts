@@ -5,7 +5,7 @@ export type State = "running" | "stopped" | "asleep";
 
 export type ServerOrigin = "config" | "api";
 
-export type ServerStatus = "running" | "stopped" | "failed" | "unknown";
+export type ServerStatus = "starting" | "running" | "stopping" | "stopped" | "failed";
 
 export type DiscoveredState = "running" | "starting" | "stopped" | "asleep" | "failed";
 

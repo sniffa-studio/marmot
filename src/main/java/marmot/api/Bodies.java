@@ -7,7 +7,6 @@ import marmot.config.ServerDefinition;
 import marmot.domain.server.DesiredServer;
 import marmot.domain.server.Reach;
 import marmot.domain.status.ReportedStats;
-import marmot.domain.status.RunState;
 import marmot.host.HostCapacity;
 import marmot.local.ServerStore;
 import marmot.local.ServerView;
@@ -99,7 +98,7 @@ final class Bodies {
                     view.definition().asleep()
                             ? ServerDefinition.ASLEEP
                             : desired.desiredState().name().toLowerCase(java.util.Locale.ROOT),
-                    view.state() == null ? "unknown" : view.state().name().toLowerCase(java.util.Locale.ROOT),
+                    view.status(),
                     view.message(),
                     desired.template().isBlank() ? null : desired.template(),
                     desired.proxy(),
@@ -151,14 +150,7 @@ final class Bodies {
         if (view.desired().desiredState() == DesiredServer.DesiredState.STOPPED) {
             return ServerDefinition.STOPPED;
         }
-        RunState state = view.state();
-        if (state == RunState.RUNNING) {
-            return RUNNING;
-        }
-        if (state == RunState.FAILED) {
-            return "failed";
-        }
-        return "starting";
+        return view.status();
     }
 
     record Discovery(String node, List<Discovered> servers) {}

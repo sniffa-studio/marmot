@@ -478,7 +478,7 @@ components:
           $ref: "#/components/schemas/State"
         status:
           type: string
-          enum: [running, stopped, failed, unknown]
+          enum: [starting, running, stopping, stopped, failed]
         message:
           type: string
         template:

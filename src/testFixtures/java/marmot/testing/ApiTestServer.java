@@ -4,7 +4,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -73,21 +78,34 @@ public final class ApiTestServer {
         done.await();
     }
 
+    static final Duration BOOT = Duration.ofMillis(600);
+    private static final Map<String, Instant> BOOTING = new ConcurrentHashMap<>();
+    private static final Set<String> UP = ConcurrentHashMap.newKeySet();
+
     private static void report(LocalBackend backend) {
         backend.heartbeat(new Heartbeat("test", backend.servers().size(), null, List.of("game")));
+        Instant now = Instant.now();
         for (ServerView view : backend.servers()) {
-            boolean running = !view.definition().stopped();
-            backend.reportStatus(
-                    view.name(),
-                    running ? RunState.RUNNING : RunState.STOPPED,
-                    null,
-                    running ? new ReportedStats(1.5, 512, 2048, 0, 20) : null);
+            if (view.definition().stopped()) {
+                BOOTING.remove(view.name());
+                UP.remove(view.name());
+                backend.reportStatus(view.name(), RunState.STOPPED, null, null);
+                continue;
+            }
+            if (view.status().equals(ServerView.STARTING) && UP.remove(view.name())) {
+                BOOTING.put(view.name(), now);
+            }
+            Instant since = BOOTING.computeIfAbsent(view.name(), name -> now);
+            if (Duration.between(since, now).compareTo(BOOT) >= 0) {
+                backend.reportStatus(view.name(), RunState.RUNNING, null, new ReportedStats(1.5, 512, 2048, 0, 20));
+                UP.add(view.name());
+            }
         }
     }
 
     private static void answer(LocalBackend backend, PendingCommand command) {
         boolean running = backend.server(command.serverId())
-                .map(view -> !view.definition().stopped())
+                .map(view -> view.status().equals(ServerView.RUNNING))
                 .orElse(false);
         if (!running) {
             backend.completeCommand(command.id(), false, "the server is not running", null);

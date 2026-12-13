@@ -47,6 +47,18 @@ test("creates, changes and deletes a server", async () => {
   await assert.rejects(game.get(), NotFoundError);
 });
 
+test("a server woken right after sleeping is starting until it runs", async () => {
+  await marmot.servers.create({ name: "ts-nap", port: 25613 });
+  const nap = marmot.server("ts-nap");
+  await nap.awaitRunning({ timeoutMs: 10_000, intervalMs: 100 });
+
+  assert.equal((await nap.sleep()).status, "stopping");
+  assert.equal((await nap.start()).status, "starting");
+  assert.notEqual((await nap.get()).status, "running");
+  assert.equal((await nap.awaitRunning({ timeoutMs: 10_000, intervalMs: 100 })).status, "running");
+  await nap.delete();
+});
+
 test("runs commands and reads the console", async () => {
   await marmot.servers.create({ name: "ts-cmd", port: 25612 });
   const cmd = marmot.server("ts-cmd");

@@ -192,6 +192,64 @@ class LocalBackendTest {
     }
 
     @Test
+    void aServerJustWokenIsStartingUntilItIsReportedAgain() throws Exception {
+        LocalBackend backend = backend();
+        backend.reportStatus("lobby", RunState.RUNNING, null, null);
+        assertThat(backend.server("lobby").orElseThrow().status()).isEqualTo(ServerView.RUNNING);
+
+        backend.sleep("lobby", "empty");
+        assertThat(backend.server("lobby").orElseThrow().status()).isEqualTo(ServerView.STOPPING);
+
+        backend.wake("lobby");
+        assertThat(backend.server("lobby").orElseThrow().status()).isEqualTo(ServerView.STARTING);
+
+        backend.reportStatus("lobby", RunState.RUNNING, null, null);
+        assertThat(backend.server("lobby").orElseThrow().status()).isEqualTo(ServerView.RUNNING);
+    }
+
+    @Test
+    void aServerPutToSleepIsStoppingUntilItIsReportedStopped() throws Exception {
+        LocalBackend backend = backend();
+        backend.reportStatus("lobby", RunState.RUNNING, null, null);
+
+        backend.sleep("lobby", "empty");
+        backend.reportStatus("lobby", RunState.RUNNING, null, null);
+        assertThat(backend.server("lobby").orElseThrow().status()).isEqualTo(ServerView.STOPPING);
+
+        backend.reportStatus("lobby", RunState.STOPPED, null, null);
+        assertThat(backend.server("lobby").orElseThrow().status()).isEqualTo(ServerView.STOPPED);
+    }
+
+    @Test
+    void aStoppedReportFromBeforeTheWakeDoesNotCountAsRunning() throws Exception {
+        LocalBackend backend = backend();
+        backend.update("lobby", new ServerStore.Change(ServerDefinition.STOPPED, null, null));
+        backend.reportStatus("lobby", RunState.STOPPED, null, null);
+        assertThat(backend.server("lobby").orElseThrow().status()).isEqualTo(ServerView.STOPPED);
+
+        backend.wake("lobby");
+        backend.reportStatus("lobby", RunState.STOPPED, null, null);
+        assertThat(backend.server("lobby").orElseThrow().status()).isEqualTo(ServerView.STARTING);
+    }
+
+    @Test
+    void aServerNobodyReportedYetIsStartingOrStopped() throws Exception {
+        LocalBackend backend = backend();
+        assertThat(backend.server("lobby").orElseThrow().status()).isEqualTo(ServerView.STARTING);
+
+        backend.update("lobby", new ServerStore.Change(ServerDefinition.STOPPED, null, null));
+        backend.reportStatus("lobby", RunState.STOPPED, null, null);
+        assertThat(backend.server("lobby").orElseThrow().status()).isEqualTo(ServerView.STOPPED);
+    }
+
+    @Test
+    void aFailedServerIsFailed() throws Exception {
+        LocalBackend backend = backend();
+        backend.reportStatus("lobby", RunState.FAILED, "crash loop", null);
+        assertThat(backend.server("lobby").orElseThrow().status()).isEqualTo(ServerView.FAILED);
+    }
+
+    @Test
     void aChangedFileIsPickedUpAndAnnounced() throws Exception {
         LocalBackend backend = backend();
         backend.update("lobby", new ServerStore.Change(ServerDefinition.STOPPED, null, null));

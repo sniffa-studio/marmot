@@ -17,7 +17,27 @@ public record ServerView(
         @Nullable String message,
         @Nullable ReportedStats stats,
         @Nullable Instant reportedAt,
-        Duration sleepAfter) {
+        Duration sleepAfter,
+        boolean changing) {
+
+    public static final String RUNNING = "running";
+    public static final String STARTING = "starting";
+    public static final String STOPPING = "stopping";
+    public static final String STOPPED = "stopped";
+    public static final String FAILED = "failed";
+
+    public String status() {
+        if (state == RunState.FAILED) {
+            return FAILED;
+        }
+        if (desired.desiredState() == DesiredServer.DesiredState.RUNNING) {
+            return state == RunState.RUNNING ? RUNNING : STARTING;
+        }
+        if (state == RunState.RUNNING || (state == null && changing)) {
+            return STOPPING;
+        }
+        return STOPPED;
+    }
 
     public enum Origin {
         CONFIG,

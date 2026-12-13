@@ -15,7 +15,7 @@ import marmot.reconcile.assembly.Reconciler;
 public record ReconcileWiring(Reconciler reconciler, KeyedLanes workers) {
     private static final Duration DRAIN_WAIT = Duration.ofSeconds(10);
     private static final Duration DISCOVER_EVERY = Duration.ofSeconds(60);
-    private static final Duration REPORT_REPEAT_EVERY = Duration.ofSeconds(60);
+    private static final Duration REPORT_REPEAT_EVERY = Duration.ZERO;
 
     public static ReconcileWiring create(
             MarmotConfig config, LocalWiring local, DockerWiring docker, FilesWiring files, AgentMetrics metrics) {

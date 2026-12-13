@@ -23,10 +23,11 @@ const (
 type ServerStatus string
 
 const (
-	ServerStatusRunning ServerStatus = "running"
-	ServerStatusStopped ServerStatus = "stopped"
-	ServerStatusFailed  ServerStatus = "failed"
-	ServerStatusUnknown ServerStatus = "unknown"
+	ServerStatusStarting ServerStatus = "starting"
+	ServerStatusRunning  ServerStatus = "running"
+	ServerStatusStopping ServerStatus = "stopping"
+	ServerStatusStopped  ServerStatus = "stopped"
+	ServerStatusFailed   ServerStatus = "failed"
 )
 
 type DiscoveredState string

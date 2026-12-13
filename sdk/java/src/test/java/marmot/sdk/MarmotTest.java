@@ -64,6 +64,19 @@ class MarmotTest {
     }
 
     @Test
+    void aServerWokenRightAfterSleepingIsStartingUntilItRuns() {
+        marmot.servers().create(CreateServer.builder().name("java-nap").port(25603).build());
+        ServerHandle nap = marmot.server("java-nap");
+        nap.awaitRunning(Duration.ofSeconds(10));
+
+        assertThat(nap.sleep().status()).isEqualTo(ServerStatus.STOPPING);
+        assertThat(nap.start().status()).isEqualTo(ServerStatus.STARTING);
+        assertThat(nap.get().status()).isNotEqualTo(ServerStatus.RUNNING);
+        assertThat(nap.awaitRunning(Duration.ofSeconds(10)).status()).isEqualTo(ServerStatus.RUNNING);
+        nap.delete();
+    }
+
+    @Test
     void runsCommandsAndReadsTheConsole() {
         marmot.servers().create(CreateServer.builder().name("java-cmd").port(25602).build());
         ServerHandle cmd = marmot.server("java-cmd");
