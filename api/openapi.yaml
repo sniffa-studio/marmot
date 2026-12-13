@@ -1,0 +1,549 @@
+openapi: 3.1.0
+info:
+  title: Marmot
+  version: 0.1.0
+  summary: Run Minecraft servers in Docker from a YAML file or a REST API.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://127.0.0.1:8742
+security:
+  - bearer: []
+tags:
+  - name: servers
+  - name: node
+  - name: wake
+paths:
+  /healthz:
+    get:
+      operationId: health
+      summary: Liveness of the Marmot process
+      security: []
+      tags: [node]
+      responses:
+        "200":
+          description: Marmot is up
+          content:
+            text/plain:
+              schema:
+                type: string
+                const: ok
+  /v1/openapi.json:
+    get:
+      operationId: openApi
+      summary: This document as JSON
+      security: []
+      tags: [node]
+      responses:
+        "200":
+          description: The OpenAPI document
+          content:
+            application/json:
+              schema:
+                type: object
+  /metrics:
+    get:
+      operationId: metrics
+      summary: Prometheus metrics of Marmot itself
+      tags: [node]
+      responses:
+        "200":
+          description: Metrics in the Prometheus text format
+          content:
+            text/plain:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/node:
+    get:
+      operationId: getNode
+      summary: The node Marmot runs on
+      tags: [node]
+      responses:
+        "200":
+          description: Node details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Node"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/servers:
+    get:
+      operationId: listServers
+      summary: Every server of this node, from the configuration file and from the API
+      tags: [servers]
+      responses:
+        "200":
+          description: The servers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createServer
+      summary: Create a server
+      description: >
+        The server is stored by Marmot and started within a few seconds unless `state` is `stopped`.
+        Without `image` Marmot uses itzg/minecraft-server, or itzg/mc-proxy for the types VELOCITY,
+        BUNGEECORD and WATERFALL. With `template` every start is a fresh round copied from the
+        template folder.
+      tags: [servers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateServer"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Server"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/servers/{name}:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+    get:
+      operationId: getServer
+      summary: One server
+      tags: [servers]
+      responses:
+        "200":
+          description: The server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Server"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateServer
+      summary: Start or stop a server, or change its memory or environment
+      description: >
+        Changes to a server from the configuration file are kept by Marmot until the server is
+        removed from the file. `env` replaces the whole environment.
+      tags: [servers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateServer"
+      responses:
+        "200":
+          description: The updated server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Server"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteServer
+      summary: Delete a server created through the API
+      description: The container is removed. The files in the data directory stay.
+      tags: [servers]
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/servers/{name}/restart:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+    post:
+      operationId: restartServer
+      summary: Restart a running server
+      tags: [servers]
+      responses:
+        "200":
+          description: Restarted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The server could not be restarted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandResult"
+        "504":
+          $ref: "#/components/responses/Timeout"
+  /v1/servers/{name}/command:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+    post:
+      operationId: runCommand
+      summary: Run a console command over RCON
+      tags: [servers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: The answer of the server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandResult"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The command could not be run, for example because RCON is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandResult"
+        "504":
+          $ref: "#/components/responses/Timeout"
+  /v1/servers/{name}/console:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+    get:
+      operationId: getConsole
+      summary: The last lines of the server log
+      tags: [servers]
+      parameters:
+        - name: lines
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2000
+            default: 200
+      responses:
+        "200":
+          description: Log lines, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Console"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "504":
+          $ref: "#/components/responses/Timeout"
+  /v1/wake:
+    post:
+      operationId: wake
+      summary: Start a stopped server because a player wants to join it
+      description: >
+        Takes the body a proxy wake hook sends, the server name plus who is joining. Any 2xx answer means the server
+        is starting or already running.
+      tags: [wake]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Wake"
+      responses:
+        "200":
+          description: The server is already meant to run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Woken"
+        "202":
+          description: The server is starting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Woken"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    Name:
+      name: name
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^[a-z0-9][a-z0-9_.-]{0,62}$"
+  responses:
+    Unauthorized:
+      description: The bearer token is missing or wrong
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: No such server
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Invalid:
+      description: The request is not valid
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Conflict:
+      description: The request clashes with the current state
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Timeout:
+      description: The server did not answer in time
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    Problem:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    State:
+      type: string
+      enum: [running, stopped]
+    CreateServer:
+      type: object
+      required: [name, port]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9_.-]{0,62}$"
+        image:
+          type: string
+          examples: [itzg/minecraft-server]
+        type:
+          type: string
+          description: The server software, as itzg/minecraft-server or itzg/mc-proxy understand it
+          examples: [PAPER, FABRIC, VANILLA, VELOCITY]
+        version:
+          type: string
+          examples: [LATEST, 1.21.11]
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        memoryMb:
+          type: integer
+          minimum: 0
+        env:
+          type: object
+          additionalProperties:
+            type: string
+        state:
+          $ref: "#/components/schemas/State"
+        rcon:
+          type: boolean
+          default: true
+        rconPort:
+          type: integer
+          description: Defaults to port + 10000
+        exposed:
+          type: boolean
+          default: false
+          description: >
+            Listen on every interface in online mode instead of on 127.0.0.1 behind a proxy
+        template:
+          type: string
+        layers:
+          type: array
+          items:
+            type: string
+    UpdateServer:
+      type: object
+      additionalProperties: false
+      properties:
+        state:
+          $ref: "#/components/schemas/State"
+        memoryMb:
+          type: integer
+          minimum: 0
+        env:
+          type: object
+          additionalProperties:
+            type: string
+    Players:
+      type: object
+      required: [online, max]
+      properties:
+        online:
+          type: integer
+        max:
+          type: integer
+    Server:
+      type: object
+      required:
+        [name, origin, image, type, version, port, rconPort, memoryMb, env, desiredState, status, proxy, exposed]
+      properties:
+        name:
+          type: string
+        origin:
+          type: string
+          enum: [config, api]
+        image:
+          type: string
+        type:
+          type: string
+        version:
+          type: string
+        port:
+          type: integer
+        rconPort:
+          type: integer
+        memoryMb:
+          type: integer
+        env:
+          type: object
+          additionalProperties:
+            type: string
+        desiredState:
+          $ref: "#/components/schemas/State"
+        status:
+          type: string
+          enum: [running, stopped, failed, unknown]
+        message:
+          type: string
+        template:
+          type: string
+        proxy:
+          type: boolean
+        exposed:
+          type: boolean
+        cpuPercent:
+          type: number
+        memoryUsedMb:
+          type: integer
+        players:
+          $ref: "#/components/schemas/Players"
+        reportedAt:
+          type: string
+          format: date-time
+    ServerList:
+      type: object
+      required: [servers]
+      properties:
+        servers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Server"
+    Command:
+      type: object
+      required: [command]
+      additionalProperties: false
+      properties:
+        command:
+          type: string
+          examples: [list]
+    CommandResult:
+      type: object
+      required: [success, output]
+      properties:
+        success:
+          type: boolean
+        output:
+          type: string
+    Console:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          items:
+            type: string
+    Wake:
+      type: object
+      required: [server]
+      additionalProperties: false
+      properties:
+        server:
+          type: string
+        player:
+          type: string
+        uuid:
+          type: string
+    Woken:
+      type: object
+      required: [server, starting]
+      properties:
+        server:
+          type: string
+        starting:
+          type: boolean
+    Capacity:
+      type: object
+      properties:
+        freeDiskMb:
+          type: integer
+        totalDiskMb:
+          type: integer
+        availableMemoryMb:
+          type: integer
+        totalMemoryMb:
+          type: integer
+        cpuPercent:
+          type: number
+    Node:
+      type: object
+      required: [node, network, servers]
+      properties:
+        node:
+          type: string
+        network:
+          type: string
+        servers:
+          type: integer
+        templates:
+          type: array
+          items:
+            type: string
+        capacity:
+          $ref: "#/components/schemas/Capacity"

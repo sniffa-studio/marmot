@@ -1,0 +1,5 @@
+package marmot.application.reconcile.decide.start;
+
+import marmot.application.reconcile.decide.policy.Decision;
+
+public record StartNextRound() implements Decision {}

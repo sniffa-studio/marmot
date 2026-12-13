@@ -1,0 +1,39 @@
+node: node-1
+data-dir: /var/lib/marmot
+network: marmot
+
+api:
+  listen: 127.0.0.1:8742
+  token-file: /etc/marmot/token
+
+limits:
+  template-cpus: 2
+  static-cpus: 4
+  default-memory-mb: 2048
+  pids: 4096
+
+operators: []
+
+templates:
+  minigame:
+    version: 1.21.11
+    memory-mb: 2048
+    env:
+      DIFFICULTY: easy
+
+servers:
+  proxy:
+    type: velocity
+    port: 25565
+  lobby:
+    version: 1.21.11
+    port: 25566
+    memory-mb: 3072
+  minigame-1:
+    template: minigame
+    port: 25567
+  survival:
+    version: 1.21.11
+    port: 25568
+    memory-mb: 4096
+    state: stopped
