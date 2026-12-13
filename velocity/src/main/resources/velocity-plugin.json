@@ -1,0 +1,8 @@
+{
+  "id": "marmot-velocity",
+  "name": "Marmot",
+  "version": "${version}",
+  "description": "Registers the servers Marmot runs, wakes sleeping ones and holds players until they are up",
+  "authors": ["Marmot contributors"],
+  "main": "marmot.velocity.MarmotVelocity"
+}

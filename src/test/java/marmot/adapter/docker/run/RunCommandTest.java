@@ -185,7 +185,8 @@ class RunCommandTest {
 
         assertTrue(command.contains("25565:25577"), "tcp missing from " + command);
         assertTrue(command.contains("25565:25577/udp"), "udp missing from " + command);
-        assertTrue(command.contains("25577:25577/udp"), "voice port missing from " + command);
+        assertTrue(command.stream().noneMatch(a -> a.startsWith("25577:")),
+                "a proxy must not take the host port 25577 as well: " + command);
     }
 
     @Test

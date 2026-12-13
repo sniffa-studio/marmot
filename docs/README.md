@@ -17,6 +17,7 @@ after a reboot, because nothing it does is a one-off order.
 - [Waking servers](#waking-servers)
 - [Sleeping when empty](#sleeping-when-empty)
 - [Discovery](#discovery)
+- [The Velocity plugin](#the-velocity-plugin)
 - [How it keeps servers running](#how-it-keeps-servers-running)
 - [Files on disk](#files-on-disk)
 - [Metrics](#metrics)
@@ -168,7 +169,8 @@ server is part of the same `marmot.yml`, Marmot copies the proxy's `forwarding.s
 backend's `config/paper-global.yml` and turns on Velocity modern forwarding, so players arrive with
 their real name and skin.
 
-A proxy publishes its port on every interface, for UDP as well (voice chat plugins).
+A proxy publishes its port on every interface, for UDP as well (voice chat plugins that share the
+proxy's port).
 
 `exposed: true` is for a server players join directly: it listens on every interface and runs in
 online mode.
@@ -257,6 +259,58 @@ server asleep.
 server answers status pings. `group` is the template a server is made from; servers of one template
 can stand in for each other. `address` works from a container on Marmot's network (a proxy that
 Marmot runs itself), `hostAddress` from the machine Marmot runs on.
+
+## The Velocity plugin
+
+`marmot-velocity` is a plugin for Velocity 3.4 or newer. It asks Marmot for `GET /v1/discovery`
+every few seconds and keeps the proxy in line with it.
+
+```yaml
+marmot:
+  url: http://marmot:8742   # MARMOT_URL wins
+  token-file: token         # relative to the plugin folder; MARMOT_TOKEN wins, or token: "..."
+poll-interval: 5s
+address: network            # network: marmot-name:25565, host: 127.0.0.1:<port>
+hold-on: lobby              # where a fresh login waits while its server starts
+wake-timeout: 3m
+groups:                     # extra names for groups, name: template
+  minigames: bedwars
+messages:                   # MiniMessage, with <server> and <seconds>
+  starting: "<gray><server> is starting, you will be moved over <dark_gray>(<seconds>s)"
+  rejoin: "<yellow><server> is starting. Join again in a moment."
+  gave-up: "<red><server> did not start in time."
+  refused: "<red><server> could not be started."
+  full: "<red>Every <server> server is busy right now."
+```
+
+The file is written with these defaults on the first start.
+
+**Registering.** Every server Marmot reports, except proxies, is registered under its own name.
+Servers in `velocity.toml` are never touched, and a server Marmot reports with the name of one of
+them is left out. When Marmot drops a server, the plugin unregisters it, but only servers it
+registered itself. With `address: network` the proxy reaches servers by container name, which
+works when Marmot runs the proxy; with `host` it uses `127.0.0.1:<port>`, for a proxy running on
+the same machine outside Docker.
+
+**Groups.** Servers made from the same template form a group named like the template, and the
+plugin registers a server under that name too (unless a real server has it). Connecting to the
+group, through `/server bedwars`, a `try` entry or a forced host, picks the member that is up and
+has the fewest players. If none is up, it waits for one that is starting, or wakes a sleeping one.
+`groups` adds further names for a group.
+
+**Waking and holding.** When a player heads for a server that is asleep or stopped, the plugin
+calls `POST /v1/wake`, keeps the player where they are and shows the countdown from `starting` in
+the action bar. It pings the server every few seconds and sends the player over as soon as it
+answers. After `wake-timeout` it gives up with `gave-up`. On a fresh login the player waits on
+`hold-on`; without `hold-on` they are disconnected with `rejoin`. A server that is starting is
+waited for the same way, without a wake.
+
+**`/marmot`** (permission `marmot.admin`) lists Marmot's servers with state, players and group.
+`/marmot wake <server>` wakes one.
+
+[Sniffa Velocity](https://github.com/sniffa-studio/velocity), a Velocity fork, switches players
+between servers without the loading screen when the servers allow it. The plugin works on it
+unchanged.
 
 ## How it keeps servers running
 

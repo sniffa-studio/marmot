@@ -5,7 +5,8 @@ COPY gradle gradle
 RUN ./gradlew --no-daemon --version > /dev/null
 COPY api api
 COPY src src
-RUN ./gradlew --no-daemon installDist -x test
+COPY velocity velocity
+RUN ./gradlew --no-daemon :installDist -x test
 
 FROM docker:29.10.1-cli AS docker
 

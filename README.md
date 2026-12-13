@@ -3,8 +3,8 @@
 Run Minecraft servers in Docker from a YAML file or a REST API. Servers sleep when nobody needs
 them and wake when a player wants to join.
 
-Status: early. It runs a real network every day, but the configuration and the API may still
-change before 1.0.
+Status: early. Its core runs a real network every day, but the configuration and the API may
+still change before 1.0.
 
 ## What it does
 
@@ -14,7 +14,12 @@ change before 1.0.
 - Runs minigame rounds from a template folder: every round starts from a fresh copy.
 - A REST API with a bearer token to create, start, stop, restart and delete servers, run console
   commands and read the log. An OpenAPI 3.1 document describes it.
-- `POST /v1/wake` starts a stopped server when a player heads for it.
+- Servers go to sleep after they were empty for a while (`sleep-after`) and wake when a player
+  wants to join.
+- A Velocity plugin, `marmot-velocity`, registers Marmot's servers on the proxy by itself, wakes a
+  sleeping server when a player heads for it, keeps the player where they are with a countdown and
+  sends them over once it is up. Servers made from one template form a group: `/server bedwars`
+  picks the emptiest one.
 
 Servers run on the images [itzg/minecraft-server](https://github.com/itzg/docker-minecraft-server)
 and [itzg/mc-proxy](https://github.com/itzg/docker-mc-proxy).
@@ -51,12 +56,49 @@ curl -H "Authorization: Bearer $(sudo cat /etc/marmot/token)" \
   http://127.0.0.1:8742/v1/servers
 ```
 
+## With Velocity
+
+Let Marmot run the proxy as well, so it hands the proxy's forwarding secret to every server
+behind it:
+
+```yaml
+servers:
+  proxy:
+    type: VELOCITY
+    port: 25565
+  lobby:
+    version: 1.21.11
+    port: 25566
+templates:
+  bedwars:
+    version: 1.21.11
+    sleep-after: 5m
+```
+
+Then put `marmot-velocity.jar` (built by `./gradlew :velocity:jar` into `velocity/build/libs`)
+into `/var/lib/marmot/servers/proxy/plugins/` and, in `plugins/marmot-velocity/config.yml`
+next to it:
+
+```yaml
+marmot:
+  url: http://marmot:8742
+  token-file: token        # a copy of /etc/marmot/token in this folder
+hold-on: lobby
+```
+
+Servers you add to `marmot.yml` or through the API show up on the proxy within seconds, without
+touching `velocity.toml`. The plugin works on any Velocity 3.4 or newer.
+
 Everything else, the configuration reference and the API, is in [docs/README.md](docs/README.md).
 
 ## Building
 
 Java 25. `./gradlew build` runs the tests, `./gradlew installDist` puts a runnable copy in
-`build/install/marmot`.
+`build/install/marmot`, `./gradlew :velocity:jar` builds the plugin.
+
+`tools/e2e/run.sh` runs the whole thing for real: Marmot in Docker with a Velocity proxy, a lobby
+and a sleeping game server, and a bot that joins, asks for the game server, gets held until it is
+up and ends up on it, after which the game server falls asleep again.
 
 ## License
 

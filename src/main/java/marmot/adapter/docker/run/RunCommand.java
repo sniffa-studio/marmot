@@ -77,9 +77,6 @@ public final class RunCommand {
         command.addAll(LOG_ROTATION);
         if (spec.proxy()) {
             command.addAll(List.of("-p", spec.hostPort() + ":" + spec.containerPort() + "/udp"));
-            if (spec.hostPort() != spec.containerPort()) {
-                command.addAll(List.of("-p", spec.containerPort() + ":" + spec.containerPort() + "/udp"));
-            }
         }
         if (spec.memoryMb() > 0) {
             command.addAll(List.of("-m", spec.memoryMb() + "m", "--memory-swap", spec.memoryMb() + "m"));

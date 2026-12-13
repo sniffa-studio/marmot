@@ -1,0 +1,17 @@
+marmot:
+  url: http://127.0.0.1:8742
+  token-file: token
+
+poll-interval: 5s
+address: network
+hold-on: ""
+wake-timeout: 180s
+
+groups: {}
+
+messages:
+  starting: "<gray><server> is starting, you will be moved over <dark_gray>(<seconds>s)"
+  rejoin: "<yellow><server> is starting. Join again in a moment."
+  gave-up: "<red><server> did not start in time."
+  refused: "<red><server> could not be started."
+  full: "<red>Every <server> server is busy right now."
