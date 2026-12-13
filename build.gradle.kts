@@ -8,6 +8,7 @@ plugins {
 }
 
 group = "marmot"
+version = providers.gradleProperty("marmotVersion").getOrElse("0.1.0")
 
 repositories {
     mavenCentral()
@@ -104,4 +105,9 @@ val installTestServer by tasks.registering(Sync::class) {
         )
         script.get().setExecutable(true)
     }
+}
+
+tasks.distTar {
+    compression = Compression.GZIP
+    archiveExtension.set("tar.gz")
 }

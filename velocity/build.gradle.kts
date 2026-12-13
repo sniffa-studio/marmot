@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "marmot"
-version = "0.1.0"
+version = providers.gradleProperty("marmotVersion").getOrElse("0.1.0")
 
 base {
     archivesName.set("marmot-velocity")

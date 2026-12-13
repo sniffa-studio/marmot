@@ -32,7 +32,6 @@ sudo install -d /etc/marmot
 openssl rand -hex 32 | sudo install -m 600 -o 1000 -g 1000 /dev/stdin /etc/marmot/token
 sudo cp marmot.example.yml /etc/marmot/marmot.yml
 
-docker build -t marmot .
 docker run -d --name marmot --restart unless-stopped \
   --group-add "$(getent group docker | cut -d: -f3)" \
   -v /var/run/docker.sock:/var/run/docker.sock \
@@ -40,8 +39,10 @@ docker run -d --name marmot --restart unless-stopped \
   -v /etc/marmot:/etc/marmot:ro \
   -e MARMOT_API_TOKEN_FILE=/etc/marmot/token \
   -p 127.0.0.1:8742:8742 \
-  marmot
+  ghcr.io/sniffa-studio/marmot:latest
 ```
+
+The image runs on amd64 and arm64. `docker build -t marmot .` builds it from source instead.
 
 Marmot runs as user 1000, the same user the server images use. The data directory has to be
 mounted at the same path inside and outside the container, because Marmot hands those paths to
@@ -75,8 +76,8 @@ templates:
     sleep-after: 5m
 ```
 
-Then put `marmot-velocity.jar` (built by `./gradlew :velocity:jar` into `velocity/build/libs`)
-into `/var/lib/marmot/servers/proxy/plugins/` and, in `plugins/marmot-velocity/config.yml`
+Then put `marmot-velocity.jar` (from the [releases](https://github.com/sniffa-studio/marmot/releases),
+or built by `./gradlew :velocity:jar` into `velocity/build/libs`) into `/var/lib/marmot/servers/proxy/plugins/` and, in `plugins/marmot-velocity/config.yml`
 next to it:
 
 ```yaml
@@ -121,9 +122,11 @@ Java 25. `./gradlew build` runs the tests, `./gradlew installDist` puts a runnab
 `build/install/marmot`, `./gradlew :velocity:jar` builds the plugin. The SDKs are built and tested
 as described in [docs/sdk.md](docs/sdk.md#working-on-the-sdks).
 
-`tools/e2e/run.sh` runs the whole thing for real: Marmot in Docker with a Velocity proxy, a lobby
-and a sleeping game server, and a bot that joins, asks for the game server, gets held until it is
-up and ends up on it, after which the game server falls asleep again.
+`tools/e2e/run.sh` runs the whole thing for real: Marmot in Docker with a Velocity proxy, a lobby,
+a group of two sleeping game servers and a sleeping server of its own, and three bots. One asks for
+the group and is held until a member is up, one lands on the emptier member after `/marmot wake`
+on the proxy console, and one logs in straight to the sleeping server and waits on the lobby until
+it is up. Afterwards everything falls asleep again.
 
 ## License
 
