@@ -25,7 +25,15 @@ public final class ServerStore {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Change(
-            @Nullable String state, @Nullable Integer memoryMb, @Nullable Map<String, String> env) {
+            @Nullable String state,
+            @Nullable Integer memoryMb,
+            @Nullable Map<String, String> env,
+            @Nullable String sleepAfter) {
+
+        public Change(@Nullable String state, @Nullable Integer memoryMb, @Nullable Map<String, String> env) {
+            this(state, memoryMb, env, null);
+        }
+
         ServerDefinition applyTo(ServerDefinition server) {
             ServerDefinition result = server;
             if (state != null) {
@@ -37,6 +45,9 @@ public final class ServerStore {
             if (env != null) {
                 result = result.withEnv(env);
             }
+            if (sleepAfter != null) {
+                result = result.withSleepAfter(sleepAfter);
+            }
             return result;
         }
 
@@ -44,7 +55,8 @@ public final class ServerStore {
             return new Change(
                     newer.state != null ? newer.state : state,
                     newer.memoryMb != null ? newer.memoryMb : memoryMb,
-                    newer.env != null ? newer.env : env);
+                    newer.env != null ? newer.env : env,
+                    newer.sleepAfter != null ? newer.sleepAfter : sleepAfter);
         }
     }
 

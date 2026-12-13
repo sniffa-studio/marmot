@@ -127,6 +127,21 @@ class ApiServerTest {
     }
 
     @Test
+    void sleepAfterCanBeChangedAndTurnedOff() throws Exception {
+        send("POST", "/v1/servers", "{\"name\":\"skyblock\",\"port\":25570}", TOKEN);
+
+        JsonNode sleepy = json(send("PATCH", "/v1/servers/skyblock", "{\"sleepAfter\":\"10m\"}", TOKEN));
+        assertThat(sleepy.path("sleepAfterSeconds").asLong()).isEqualTo(600);
+
+        JsonNode awake = json(send("PATCH", "/v1/servers/skyblock", "{\"sleepAfter\":\"off\"}", TOKEN));
+        assertThat(awake.path("sleepAfterSeconds").asLong()).isZero();
+
+        HttpResponse<String> wrong = send("PATCH", "/v1/servers/skyblock", "{\"sleepAfter\":\"soon\"}", TOKEN);
+        assertThat(wrong.statusCode()).isEqualTo(400);
+        assertThat(JSON.readTree(wrong.body()).path("error").asText()).contains("sleep-after");
+    }
+
+    @Test
     void badRequestsGetAReasonAsJson() throws Exception {
         HttpResponse<String> invalid = send("POST", "/v1/servers", "{\"name\":\"x\"}", TOKEN);
         assertThat(invalid.statusCode()).isEqualTo(400);

@@ -42,6 +42,11 @@ public record ServerDefinition(
                 template, layers, sleepAfter);
     }
 
+    public ServerDefinition withSleepAfter(@Nullable String newSleepAfter) {
+        return new ServerDefinition(image, type, version, port, memoryMb, env, state, rcon, rconPort, exposed,
+                template, layers, newSleepAfter);
+    }
+
     public boolean stopped() {
         return STOPPED.equalsIgnoreCase(state) || asleep();
     }

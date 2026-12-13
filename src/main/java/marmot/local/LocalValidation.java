@@ -6,6 +6,7 @@ import marmot.config.ConfigException;
 import marmot.config.ConfigValidation;
 import marmot.config.MarmotConfig;
 import marmot.config.ServerDefinition;
+import marmot.config.SleepAfter;
 
 final class LocalValidation {
     private LocalValidation() {}
@@ -45,6 +46,13 @@ final class LocalValidation {
         }
         if (change.memoryMb() != null && change.memoryMb() < 0) {
             throw new LocalProblem(LocalProblem.Kind.INVALID, "memory-mb must not be negative");
+        }
+        if (change.sleepAfter() != null) {
+            try {
+                SleepAfter.parse(change.sleepAfter());
+            } catch (ConfigException e) {
+                throw new LocalProblem(LocalProblem.Kind.INVALID, String.valueOf(e.getMessage()));
+            }
         }
     }
 }

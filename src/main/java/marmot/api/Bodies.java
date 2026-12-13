@@ -39,9 +39,13 @@ final class Bodies {
         }
     }
 
-    record UpdateServer(@Nullable String state, @Nullable Integer memoryMb, @Nullable Map<String, String> env) {
+    record UpdateServer(
+            @Nullable String state,
+            @Nullable Integer memoryMb,
+            @Nullable Map<String, String> env,
+            @Nullable String sleepAfter) {
         ServerStore.Change change() {
-            return new ServerStore.Change(state, memoryMb, env);
+            return new ServerStore.Change(state, memoryMb, env, sleepAfter);
         }
     }
 

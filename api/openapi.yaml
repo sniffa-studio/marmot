@@ -133,7 +133,7 @@ paths:
           $ref: "#/components/responses/NotFound"
     patch:
       operationId: updateServer
-      summary: Start or stop a server, or change its memory or environment
+      summary: Start or stop a server, or change its memory, environment or sleep time
       description: >
         Changes to a server from the configuration file are kept by Marmot until the server is
         removed from the file. `env` replaces the whole environment.
@@ -435,6 +435,10 @@ components:
           type: object
           additionalProperties:
             type: string
+        sleepAfter:
+          type: string
+          description: Stop the server after it was empty this long, like 45s, 10m or 1h30m, or off
+          examples: [10m, "off"]
     Players:
       type: object
       required: [online, max]
