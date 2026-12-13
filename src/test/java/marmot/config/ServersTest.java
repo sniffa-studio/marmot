@@ -9,7 +9,7 @@ import marmot.domain.server.DesiredServer;
 import org.junit.jupiter.api.Test;
 
 class ServersTest {
-    private static final byte[] SECRET = "0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] SECRET = "testtesttesttesttesttesttesttest".getBytes(StandardCharsets.UTF_8);
 
     @Test
     void aPlainServerGetsTheDefaultsOfTheImage() {

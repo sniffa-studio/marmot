@@ -62,7 +62,7 @@ class OpenApiDocumentTest {
         LocalBackend backend = new LocalBackend(
                 ConfigSource.fixed(config),
                 new ServerStore(dir.resolve("servers.json")),
-                "0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8),
+                "testtesttesttesttesttesttesttest".getBytes(StandardCharsets.UTF_8),
                 Clock.systemUTC());
         return new ApiRoutes(backend, () -> "", ApiServer.spec());
     }

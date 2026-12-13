@@ -48,7 +48,7 @@ class ApiServerTest {
         backend = new LocalBackend(
                 ConfigSource.fixed(config),
                 new ServerStore(dir.resolve("servers.json")),
-                "0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8),
+                "testtesttesttesttesttesttesttest".getBytes(StandardCharsets.UTF_8),
                 Clock.systemUTC());
         backend.watchCommands("node-1", new CommandSource.CommandListener() {
             @Override
